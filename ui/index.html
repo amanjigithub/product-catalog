@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Product Catalog</title>
+
+  <!--
+    HOW THIS FILE GETS SERVED:
+    FastAPI's StaticFiles serves this at  /ui/index.html  (or just /ui)
+    All fetch() calls use relative URLs like "/products" and "/categories"
+    Because the API and this HTML are on the SAME server, the relative URL
+    resolves to the right place automatically — both locally and on Render.
+    No hardcoded URLs needed. ✅
+  -->
+
+  <style>
+    /* ── Reset ────────────────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Design tokens (CSS variables) ───────────────────────────────────── */
+    :root {
+      --bg-page:      #F8FAFC;   /* very light blue-gray page background */
+      --bg-card:      #FFFFFF;   /* card surfaces */
+      --bg-skeleton:  #EEF0F2;   /* loading placeholder color */
+      --text-primary: #0F172A;   /* near-black for headings and names */
+      --text-muted:   #64748B;   /* secondary labels, dates */
+      --text-faint:   #94A3B8;   /* tertiary — loading hints */
+      --border:       #E2E8F0;   /* card and pill borders */
+      --border-active:#94A3B8;   /* active filter border */
+      --amber:        #BA7517;   /* price color — warm amber */
+      --radius-sm:    6px;
+      --radius-md:    10px;
+      --radius-pill:  999px;
+      --font:         -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-page);
+      color: var(--text-primary);
+      padding: 2rem 1.5rem 4rem;
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+
+    /* ── Header ──────────────────────────────────────────────────────────── */
+    .header {
+      margin-bottom: 1.5rem;
+    }
+    .header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+    .header .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .header .subtitle span {
+      /* Highlighted word — shows active category filter */
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    /* ── Category pills ──────────────────────────────────────────────────── */
+    #pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 1.5rem;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 400;
+      cursor: pointer;
+      border: 0.5px solid var(--border);
+      background: transparent;
+      color: var(--text-primary);
+      transition: background 0.1s, border-color 0.1s, color 0.1s;
+      font-family: var(--font);
+    }
+    .pill:hover {
+      background: #F1F5F9;
+      border-color: var(--border-active);
+    }
+
+    /* Active pill uses the category's own color (set inline via JS) */
+    .pill.active {
+      font-weight: 500;
+    }
+
+    /* ── Product grid ────────────────────────────────────────────────────── */
+    #grid {
+      display: grid;
+      /* auto-fill: put as many columns as fit, each at least 200px wide */
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── Product card ────────────────────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      /* border-left is set inline per card with the category color */
+    }
+
+    .card-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      align-self: flex-start;
+      white-space: nowrap;
+      /* bg and color set inline per card */
+    }
+
+    .card-name {
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text-primary);
+      flex: 1;          /* takes remaining vertical space, pushes price to bottom */
+    }
+
+    .card-price {
+      font-size: 19px;
+      font-weight: 600;
+      color: var(--amber);
+      letter-spacing: -0.3px;
+    }
+
+    .card-date {
+      font-size: 12px;
+      color: var(--text-faint);
+      margin-top: 1px;
+    }
+
+    /* ── Skeleton loading cards ──────────────────────────────────────────── */
+    .skeleton {
+      background: var(--bg-skeleton);
+      border-radius: var(--radius-md);
+      height: 138px;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    /* ── Footer / Load more ──────────────────────────────────────────────── */
+    #footer {
+      text-align: center;
+      padding-top: 0.5rem;
+    }
+
+    #load-btn {
+      padding: 9px 28px;
+      font-size: 14px;
+      font-family: var(--font);
+      border: 0.5px solid var(--border-active);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    #load-btn:hover:not(:disabled) { background: #F1F5F9; }
+    #load-btn:disabled { opacity: 0.5; cursor: default; }
+
+    .footer-end {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* ── Error banner ────────────────────────────────────────────────────── */
+    #error-banner {
+      display: none;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      font-size: 14px;
+      color: #991B1B;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <h1>📦 Product Catalog</h1>
+    <p class="subtitle" id="subtitle">Loading products…</p>
+  </div>
+
+  <!-- Error banner (hidden unless there's an error) -->
+  <div id="error-banner"></div>
+
+  <!-- Category filter pills (populated by JS) -->
+  <div id="pills"></div>
+
+  <!-- Product card grid (populated by JS) -->
+  <div id="grid"></div>
+
+  <!-- Load More / End of results -->
+  <div id="footer"></div>
+
+
+  <script>
+    // ─────────────────────────────────────────────────────────────────────────
+    // STATE
+    // These variables track what the UI is currently showing.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    let activeCategory = null;   // null = "All categories"
+    let nextCursor     = null;   // cursor for the next page (null = first page)
+    let hasMore        = true;   // are there more pages?
+    let isFetching     = false;  // prevent double-fetches
+    let allProducts    = [];     // all products currently shown on screen
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // CATEGORY COLORS
+    // Each category gets a distinct color for its badge and card left border.
+    // Colors are picked to be distinct but not random — they match the
+    // category's "vibe" (blue for tech, green for nature, etc.)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const CATEGORY_COLORS = {
+      "Electronics":       { bg: "#EBF3FD", text: "#0C447C", border: "#378ADD" },
+      "Clothing":          { bg: "#FCF0F5", text: "#72243E", border: "#D4537E" },
+      "Books":             { bg: "#E4F7EF", text: "#085041", border: "#1D9E75" },
+      "Home & Garden":     { bg: "#EDF7E2", text: "#27500A", border: "#639922" },
+      "Sports & Outdoors": { bg: "#FDF3E4", text: "#633806", border: "#D97706" },
+      "Toys & Games":      { bg: "#F0EFFE", text: "#3C3489", border: "#7F77DD" },
+      "Automotive":        { bg: "#F4F3EE", text: "#444441", border: "#888780" },
+      "Health & Beauty":   { bg: "#FCEEE9", text: "#712B13", border: "#D85A30" },
+      "Food & Grocery":    { bg: "#FDF3E4", text: "#854F0B", border: "#EF9F27" },
+      "Pet Supplies":      { bg: "#E4F7EF", text: "#085041", border: "#5DCAA5" },
+    };
+
+    // Fallback color for unknown categories
+    const DEFAULT_COLOR = { bg: "#F4F3EE", text: "#444441", border: "#888780" };
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // HELPERS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // Format a number as currency: 299.99 → "$299.99"
+    function formatPrice(n) {
+      return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+    }
+
+    // Format ISO date string: "2024-03-15T10:30:00Z" → "Mar 15, 2024"
+    function formatDate(iso) {
+      return new Date(iso).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric"
+      });
+    }
+
+    // Show an error message in the banner
+    function showError(msg) {
+      const banner = document.getElementById("error-banner");
+      banner.textContent = msg;
+      banner.style.display = "block";
+    }
+
+    // Hide the error banner
+    function hideError() {
+      document.getElementById("error-banner").style.display = "none";
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // API CALLS
+    // We use fetch() — the built-in browser function for HTTP requests.
+    // Relative URLs like "/products" work because this HTML file is served
+    // by FastAPI on the same origin as the API.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    // GET /categories — returns all category names with counts
+    async function fetchCategories() {
+      const resp = await fetch("/categories");
+      if (!resp.ok) throw new Error(`Categories failed: ${resp.status}`);
+      return await resp.json();   // { data: [{name, count}], total: N }
+    }
+
+    // GET /products — returns a page of products
+    // params: { category?: string, cursor?: string, limit?: number }
+    async function fetchProducts(params = {}) {
+      // Build the URL with query parameters
+      // URLSearchParams handles encoding special characters (spaces → %20, etc.)
+      const qs = new URLSearchParams();
+      if (params.category) qs.set("category", params.category);
+      if (params.cursor)   qs.set("cursor",   params.cursor);
+      if (params.limit)    qs.set("limit",    params.limit);
+
+      const url = "/products" + (qs.toString() ? "?" + qs.toString() : "");
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`Products failed: ${resp.status}`);
+      return await resp.json();
+      // Returns: { data: [...products], pagination: { limit, has_more, next_cursor }, meta: {...} }
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // RENDER: CATEGORY PILLS
+    // Called once after we fetch the category list from the API.
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function renderPills(categories) {
+      const container = document.getElementById("pills");
+      container.innerHTML = "";
+
+      // "All" pill first (no category filter)
+      container.appendChild(makePill("All", null, null, activeCategory === null));
+
+      // One pill per category from the API
+      categories.forEach(cat => {
+        container.appendChild(
+          makePill(cat.name, cat.name, CATEGORY_COLORS[cat.name], activeCategory === cat.name)
+        );
+      });
+    }
+
+    function makePill(label, categoryValue, color, isActive) {
+      const btn = document.createElement("button");
+      btn.className = "pill" + (isActive ? " active" : "");
+      btn.textContent = label;
+
+      if (isActive && color) {
+        // Active category pill uses that category's color
+        btn.style.background    = color.bg;
+        btn.style.color         = color.text;
+        btn.style.borderColor   = color.border;
+        btn.style.borderWidth   = "1.5px";
+      }
+
+      btn.addEventListener("click", () => {
+        activeCategory = categoryValue;   // null for "All", string for specific category
+        nextCursor     = null;            // reset pagination
+        allProducts    = [];              // clear current products
+        loadProducts(true);              // reload from scratch
+      });
+
+      return btn;
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // RENDER: PRODUCT CARDS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function renderCards(products, reset) {
+      const grid = document.getElementById("grid");
+
+      if (reset) {
+        grid.innerHTML = "";   // clear old cards
+      }
+
+      products.forEach(p => {
+        const color = CATEGORY_COLORS[p.category] || DEFAULT_COLOR;
+        const card = document.createElement("div");
+        card.className = "card";
+        card.style.borderLeft = `3px solid ${color.border}`;  // the signature colored stripe
+
+        card.innerHTML = `
+          <span class="card-badge"
+                style="background:${color.bg};color:${color.text}">
+            ${escapeHTML(p.category)}
+          </span>
+          <p class="card-name">${escapeHTML(p.name)}</p>
+          <div>
+            <p class="card-price">${formatPrice(p.price)}</p>
+            <p class="card-date">Added ${formatDate(p.created_at)}</p>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+    }
+
+    // Prevent XSS: escape any HTML in data coming from the API
+    // (Even though it's our own API, this is a good habit)
+    function escapeHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function renderSkeletons(count = 8) {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = Array.from({ length: count })
+        .map(() => `<div class="skeleton"></div>`)
+        .join("");
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // RENDER: FOOTER (Load More / End of Results)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function renderFooter() {
+      const footer = document.getElementById("footer");
+
+      if (hasMore) {
+        footer.innerHTML = `<button id="load-btn">Load more products</button>`;
+        document.getElementById("load-btn").addEventListener("click", () => loadProducts(false));
+      } else {
+        footer.innerHTML = `
+          <p class="footer-end">
+            ${allProducts.length.toLocaleString()} products shown · end of results
+          </p>`;
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SUBTITLE
+    // Updates the text under the heading based on active filter + count
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function updateSubtitle(count) {
+      const sub = document.getElementById("subtitle");
+      if (activeCategory) {
+        sub.innerHTML = `<span>${count.toLocaleString()}</span> products in <span>${escapeHTML(activeCategory)}</span>`;
+      } else {
+        sub.innerHTML = `<span>${count.toLocaleString()}</span> products`;
+      }
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MAIN LOAD FUNCTION
+    // Called when: page loads, category changes, "Load more" clicked.
+    //
+    // reset=true:  clear existing cards, show skeletons, fetch page 1
+    // reset=false: keep existing cards, fetch next page, append
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async function loadProducts(reset) {
+      if (isFetching) return;
+      isFetching = true;
+      hideError();
+
+      const grid   = document.getElementById("grid");
+      const footer = document.getElementById("footer");
+
+      if (reset) {
+        renderSkeletons(8);       // show 8 pulsing placeholder cards
+        footer.innerHTML = "";    // clear load-more button
+      } else {
+        const btn = document.getElementById("load-btn");
+        if (btn) {
+          btn.disabled    = true;
+          btn.textContent = "Loading…";
+        }
+      }
+
+      try {
+        const result = await fetchProducts({
+          category: activeCategory || undefined,
+          cursor:   reset ? undefined : nextCursor,
+          limit:    20,
+        });
+
+        const newProducts = result.data;
+        nextCursor        = result.pagination.next_cursor;   // null if last page
+        hasMore           = result.pagination.has_more;
+
+        if (reset) {
+          allProducts = newProducts;
+          renderCards(newProducts, true);    // replace skeleton with real cards
+        } else {
+          allProducts = [...allProducts, ...newProducts];
+          renderCards(newProducts, false);   // append to existing cards
+        }
+
+        renderFooter();
+
+        // We don't show a total count from the API (it's too slow to COUNT(*) every time).
+        // We show the count from the categories endpoint loaded on page init.
+        // Just show how many are currently loaded.
+        updateSubtitle(allProducts.length);
+
+      } catch (err) {
+        console.error(err);
+        if (reset) {
+          grid.innerHTML = "";
+        }
+        showError(
+          `Could not load products. Make sure the API is running.\n` +
+          `Error: ${err.message}`
+        );
+        footer.innerHTML = `<button id="load-btn" onclick="loadProducts(${reset})">Retry</button>`;
+      }
+
+      isFetching = false;
+    }
+
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // INIT — runs when the page first loads
+    // ─────────────────────────────────────────────────────────────────────────
+
+    async function init() {
+      try {
+        // Fetch categories first so we can render the filter pills
+        const catResult = await fetchCategories();
+        renderPills(catResult.data);
+
+        // Update subtitle with total (sum of all category counts)
+        const total = catResult.data.reduce((sum, c) => sum + c.count, 0);
+        updateSubtitle(total);
+      } catch (err) {
+        // If categories fail, show a basic "All" pill and continue
+        console.warn("Could not load categories:", err);
+        renderPills([]);
+      }
+
+      // Load the first page of products
+      await loadProducts(true);
+    }
+
+    // Kick everything off
+    init();
+  </script>
+
+</body>
+</html>

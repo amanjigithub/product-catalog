@@ -1,0 +1,38 @@
+# requirements.txt
+# ─────────────────────────────────────────────────────────────────────────────
+# This file tells Python "which libraries does this project need?"
+# Run:  pip install -r requirements.txt
+# The "-r" flag means "read from this requirements file"
+# ─────────────────────────────────────────────────────────────────────────────
+
+# FastAPI — the web framework that handles HTTP requests
+# It reads your Python functions and turns them into API endpoints
+fastapi==0.111.0
+
+# Uvicorn — the server that actually runs FastAPI
+# FastAPI is just code; uvicorn is what "listens" for incoming HTTP connections
+# [standard] installs extra packages like websockets and speedups
+uvicorn[standard]==0.29.0
+
+# SQLAlchemy — the ORM (Object Relational Mapper)
+# Lets you write Python instead of raw SQL most of the time
+# Also lets you write raw SQL when you need full control (we will)
+sqlalchemy==2.0.30
+
+# psycopg2-binary — the "driver" that speaks PostgreSQL's protocol
+# SQLAlchemy needs this under the hood to talk to PostgreSQL
+# We use "binary" version so it doesn't need to compile from source
+psycopg2-binary==2.9.9
+
+# pydantic — data validation library
+# FastAPI uses this to validate request params and shape API responses
+# Already included with FastAPI but pinning the version avoids surprises
+pydantic==2.7.1
+
+# python-dotenv — reads your .env file into environment variables
+# Lets you do os.getenv("DATABASE_URL") after loading .env
+python-dotenv==1.0.1
+
+# faker — generates realistic fake data (names, sentences, etc.)
+# Only needed for the seed script, not the actual API
+faker==24.11.0
